@@ -82,29 +82,30 @@ void AdviserReport(GameState& s) {
     if (s.currRound != 1) {
         cout << "Мы собрали " << BOLD << s.harvestedAll << RESET << " бушелей пшеницы, по " 
             << BOLD << s.harvestedAcre << RESET << " бушеля с акра" << endl;
-        cout << "Крысы истребили " << BOLD << s.wheatEatenByRats << BOLD << " бушелей пшеницы, оставив " 
+        cout << "Крысы истребили " << BOLD << s.wheatEatenByRats << RESET << " бушелей пшеницы, оставив " 
             << BOLD << s.wheatBusheles << RESET <<" бушеля в амбарах" << endl;
     }
 
     cout << "Город сейчас занимает " << BOLD << s.kAcres << RESET << " акров" << endl;
-    cout << "1 акр земли стоит сейчас " << BOLD << s.priceAcre << RESET << " бушель" << endl;
+    if(s.currRound<=kRounds) cout << "1 акр земли стоит сейчас " << BOLD << s.priceAcre << RESET << " бушель" << endl;
 
 }
 
 void FinalScore(GameState& s) {
 
+    AdviserReport(s);
     float P = s.starvedAll / kRounds;
     float L = static_cast<float>(s.kAcres) / s.population;
 
     cout << "Ваше правление окончено." << endl;
-    if (P > 33 && L < 7) cout << "Из-за вашей некомпетентности в"
-        "управлении, народ устроил бунт, и изгнал вас их города.Теперь вы"
+    if (P > 33 && L < 7) cout << "Из-за вашей некомпетентности в "
+        "управлении, народ устроил бунт, и изгнал вас их города.Теперь вы "
         "вынуждены влачить жалкое существование в изгнании" << endl;
-    else if (P > 10 && L < 9) cout << "Вы правили железной"
-        "рукой, подобно Нерону и Ивану Грозному.Народ вздохнул с"
+    else if (P > 10 && L < 9) cout << "Вы правили железной "
+        "рукой, подобно Нерону и Ивану Грозному.Народ вздохнул с "
         "облегчением, и никто больше не желает видеть вас правителем" << endl;
-    else if (P > 3 && L < 10) cout << "Вы справились вполне неплохо, у вас,"
-        "конечно, есть недоброжелатели, но многие хотели бы увидеть вас во"
+    else if (P > 3 && L < 10) cout << "Вы справились вполне неплохо, у вас, "
+        "конечно, есть недоброжелатели, но многие хотели бы увидеть вас во "
         "главе города снова" << endl;
     else cout << "Фантастика! Карл Великий,"
         "Дизраэли и Джефферсон вместе не справились бы лучше" << endl;
@@ -118,12 +119,12 @@ int InputDecision(const string& decision) {
         int value;
         if (cin >> value) {
             if (value >= 0 && value < std::numeric_limits<int>::max()) return value;
-            else cout << "Повелитель, назови правдивое число " << endl;
+            else cout << RESET<< "Повелитель, назови правдивое число " << endl;
         }
         else {
             cin.clear();
             cin.ignore();
-            cout << "Повелитель, я просил вас назвать число " << endl;
+            cout << RESET << "Повелитель, я просил вас назвать число " << endl;
         }
     }
 }
@@ -137,10 +138,14 @@ bool DecisionChecker(const int& acre, const int& wheat, const int& acre_plant, G
 
 bool DecisionExecution(const int& acre, const int& wheat_food, const int& acre_plant, GameState& s) {
 
+    s.plague = false;
+    s.kStarved = 0;
+
     s.kAcres += acre;
     s.wheatBusheles -= (acre * s.priceAcre + wheat_food + acre_plant*kWheatPerAcre);
 
-    s.harvestedAcre = 1 + rand() % (6 - 1 + 1);
+    uniform_int_distribution<int> distHarv(1, 6);
+    s.harvestedAcre = distHarv(gen);
     s.harvestedAll = s.harvestedAcre * acre_plant;
     s.wheatBusheles += s.harvestedAll;
 
@@ -148,13 +153,13 @@ bool DecisionExecution(const int& acre, const int& wheat_food, const int& acre_p
     s.wheatEatenByRats = s.wheatBusheles * dist(gen);
     s.wheatBusheles -= s.wheatEatenByRats;
 
-    if (s.population * 20 > wheat_food) {
-        s.kStarved = s.population - wheat_food / 20;
+    if (s.population * kFoodPerPerson > wheat_food) {
+        s.kStarved = s.population - wheat_food / kFoodPerPerson;
         //cout << s.kStarved;
     }
-    if (s.kStarved/ s.population >= starveLimit) return false;
+    s.starvedAll += static_cast<float>(s.kStarved) / s.population * 100;
+    if (static_cast<float>(s.kStarved) / s.population >= starveLimit) return false;
     s.population -= s.kStarved;
-    s.starvedAll += s.kStarved / s.population * 100;
     
     int newcomers = s.kStarved / 2 + (5 - s.harvestedAcre) * s.wheatBusheles / 600 + 1;
     if (newcomers < 0) s.kNewbies = 0;
@@ -169,7 +174,8 @@ bool DecisionExecution(const int& acre, const int& wheat_food, const int& acre_p
 
 bool GameRound(GameState& s) {
 
-    s.priceAcre = 17 + std::rand() % (26 - 17 + 1);
+    uniform_int_distribution<int> distPrice(17,26);
+    s.priceAcre = distPrice(gen);
     SaveGame(s);
 
     AdviserReport(s);
@@ -185,7 +191,7 @@ bool GameRound(GameState& s) {
         acre_plant = InputDecision("Сколько акров земли повелеваешь засеять? ");
 
         if (DecisionChecker(acre, wheats_to_eat, acre_plant, s)) break;
-        cout << "Повелитель, пощади нас! У нас только " << BOLD << s.population << RESET << " людей, " << BOLD << s.wheatBusheles 
+        cout << RESET << "Повелитель, пощади нас! У нас только " << BOLD << s.population << RESET << " людей, " << BOLD << s.wheatBusheles 
             << RESET << " бушелей пшеницы, " << BOLD << s.kAcres << RESET << " акров земли!" << endl;
     }
     s.currRound++;
@@ -207,9 +213,9 @@ int main()
         cin >> c;
         if (c == 'c' || c == 'C') state = saved;
     }
-    while (state.currRound < kRounds) {
+    while (state.currRound <= kRounds) {
         char c;
-        cout << endl << "Продолжить игру (c) или Выйти и сохранить (q): ";
+        cout << endl << RESET << "Продолжить игру (c) или Выйти и сохранить (q): ";
         cin >> c;
 
         if (c == 'c' || c == 'C') {
@@ -225,7 +231,10 @@ int main()
             SaveGame(state);
             return 0;
         }
-        else cout << "Неккоректное значение /n";
+        else {
+            cin.ignore((std::numeric_limits<std::streamsize>::max)(), '\n');
+            cout << "Неккоректное значение \n";
+        }
     }
     FinalScore(state);
 }
